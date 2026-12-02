@@ -16,12 +16,6 @@
   "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
   "packageRules": [
     {
-      "description": "This repo publishes its own image under this name, never a dependency to update",
-      "matchManagers": ["docker-compose"],
-      "matchPackageNames": ["ghcr.io/seergs/viku-apn-relay"],
-      "enabled": false
-    },
-    {
       "description": "Group all GitHub Actions minor/patch bumps together",
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch", "digest"],

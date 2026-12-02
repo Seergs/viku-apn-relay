@@ -212,81 +212,14 @@ DATABASE_PATH=./relay.db ADDR=:8080 go run ./cmd/relay
 
 ## Deployment
 
-The relay runs as two Docker Compose stacks (`stg` and `prd`), each behind a reverse proxy that
-terminates TLS for its own domain. Each stack publishes its port on `127.0.0.1` only, on a
-different host port, so they don't collide on the same host.
+Deployment config does not live in this repo. The compose file and the doco-cd configs for the
+`stg` and `prd` stacks are in the private `Seergs/viku-apn-relay-deploy` repo, which is also where
+the image tag each stack runs is bumped. Each stack runs a single relay container.
 
-Images are built by `.github/workflows/image.yml` and pushed to `ghcr.io/seergs/viku-apn-relay`.
-Tags: the commit SHA (`sha-<full-sha>`), the branch name, `latest` for `main`, and the semver for
-`v*` tags.
-
-`deploy/compose.yaml` is shared by both stacks. What differs between stg and prd (`RELAY_TAG`,
-`STACK_NAME`, `PUBLIC_BASE_URL`, `HOST_PORT`, `SECRETS_DIR`) is supplied as interpolation variables
-by `.doco-cd.yml` (stg) and `.doco-cd.prd.yml` (prd) at the repo root. A
-[doco-cd](https://doco.cd) daemon on the server, one instance per stack, watches its own config
-file and redeploys `deploy/compose.yaml` whenever that file's `RELAY_TAG` changes.
-
-doco-cd checks out each deployed revision into its own directory (its own artifact storage,
-configured when doco-cd itself is set up), separate from wherever `.env` and the APNs key already
-live on the server. So `SECRETS_DIR` in each `.doco-cd*.yml` just points at the existing per-stack
-secrets directory on the server instead of a new location: nothing needs to move.
-
-### First deploy (per stack)
-
-The APNs key and `.env` already sit at `SECRETS_DIR/secrets/apns_key.p8` and `SECRETS_DIR/.env`
-for each stack; this repo never touches them. All that's new:
-
-1. Point the doco-cd daemon for that stack at this repo, with `working_dir: deploy` and, for prd,
-   `target: prd` so it reads `.doco-cd.prd.yml` instead of `.doco-cd.yml`.
-
-2. Check it: `curl -s <public URL>/healthz` should return `200` for each stack's domain.
-
-The reverse proxy in front of the host already routes both domains to their respective
-`127.0.0.1` ports; that config lives on the server, not in this repo.
-
-### Upgrade / rollback
-
-The tag to run is tracked in Git, not on the server. Promotions use pull requests:
-
-- **Staging:** after the image workflow publishes an image for a push to `main`, it
-  opens or updates a PR from `chore/promote-stg` to change `RELAY_TAG` in `.doco-cd.yml`.
-  Builds from pull requests and release tags do not promote. Superseded builds are
-  skipped, and deployment-only changes do not build another image.
-- **Production:** run **promote image** from the Actions tab, selecting `main`.
-  It opens or updates a PR from `chore/promote-prd`, copying the staging `RELAY_TAG`
-  on `main` into `.doco-cd.prd.yml`. There is no SHA input. Other branches cannot
-  run the promotion job.
-
-Once that PR merges, the matching doco-cd daemon picks up the change and redeploys. To roll back,
-open the same kind of PR with the previous SHA.
-
-Production promotion copies the staging configuration at workflow execution time.
-This ensures the image was selected for staging, but does not check deployment success
-or prove that testing happened. Before merging a production PR, confirm the exact tag
-was deployed and tested in staging. If staging advances, the production PR keeps its
-selected tag until the production workflow is run again.
-
-#### Promotion token setup
-
-Create a fine-grained personal access token restricted to this repository with
-**Contents: Read and write** and **Pull requests: Read and write** permissions. Store it
-as the repository Actions secret `PROMOTION_TOKEN`. Keep the value out of files and logs,
-and renew it before expiration.
-
-The PAT pushes the promotion branch and creates the PR so its `pull_request` checks
-run automatically. The built-in `GITHUB_TOKEN` remains read-only for promotion; the
-image build retains its existing package publishing permission. Promotion PRs are
-reviewed and merged manually. Each promotion runs `go test ./...` before committing.
-
-Without doco-cd running (e.g. before it's set up on a stack), the same upgrade can be done by hand
-from a checkout of this repo, with `SECRETS_DIR` pointed at that stack's existing directory on the
-server:
-
-```sh
-cd deploy
-RELAY_TAG=<sha> SECRETS_DIR=<path to that stack's secrets dir> docker compose pull
-RELAY_TAG=<sha> SECRETS_DIR=<path to that stack's secrets dir> docker compose up -d
-```
+This repo only builds and publishes the image. `.github/workflows/image.yml` pushes it to
+`ghcr.io/seergs/viku-apn-relay` with these tags: the commit SHA (`sha-<full-sha>`), the branch
+name, `latest` for `main`, and the semver for `v*` tags. To deploy a build, set its
+`sha-<full-sha>` tag in the deploy repo.
 
 ### Data
 

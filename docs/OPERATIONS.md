@@ -216,10 +216,10 @@ Deployment config does not live in this repo. The compose file and the doco-cd c
 `stg` and `prd` stacks are in the private `Seergs/viku-apn-relay-deploy` repo, which is also where
 the image tag each stack runs is bumped. Each stack runs a single relay container.
 
-This repo only builds and publishes the image. `.github/workflows/image.yml` pushes it to
-`ghcr.io/seergs/viku-apn-relay` with these tags: the commit SHA (`sha-<full-sha>`), the branch
-name, `latest` for `main`, and the semver for `v*` tags. To deploy a build, set its
-`sha-<full-sha>` tag in the deploy repo.
+Merging a Release Please pull request creates a GitHub release and a Git tag such as `v0.1.0`.
+The release workflow builds the tagged commit and publishes `ghcr.io/seergs/viku-apn-relay:0.1.0`.
+Pull requests build the image for validation. To deploy a release, set `RELAY_TAG` to the image
+version, such as `0.1.0`, in the deploy repo.
 
 ### Data
 

@@ -1,10 +1,10 @@
 module github.com/Seergs/viku-apn-relay
 
-go 1.27.4
+go 1.27.5
 
 require (
 	golang.org/x/time v0.16.0
-	modernc.org/sqlite v1.62.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (
